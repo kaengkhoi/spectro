@@ -1,8 +1,8 @@
 // หน้าจอทั้งหมด: เก็บสถานะ รับรูป และวาดทั้ง 4 ฟังก์ชัน (สูตรอยู่ใน core.js, การอ่านรูปอยู่ใน photo.js)
-import * as C from './core.js?v=1';
-import * as P from './photo.js?v=1';
-import * as G from './chart.js?v=1';
-import * as DB from './store.js?v=1';
+import * as C from './core.js?v=2';
+import * as P from './photo.js?v=2';
+import * as G from './chart.js?v=2';
+import * as DB from './store.js?v=2';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

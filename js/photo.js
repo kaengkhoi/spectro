@@ -1,5 +1,5 @@
 // เปิดไฟล์รูป → ตัดเฉพาะแถบสี → ค่าแสงต่อตำแหน่ง (ทุกอย่างทำในเครื่อง ไม่มีการส่งรูปออก)
-import { profileFromRGBA, surround, detectStrip, findMarks, fitScale, tAt, clip, LIN } from './core.js?v=1';
+import { profileFromRGBA, surround, detectStrip, findMarks, fitScale, tAt, clip, LIN } from './core.js?v=2';
 
 const canvases = {};
 function surface(name, w, h) {

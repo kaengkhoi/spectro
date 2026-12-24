@@ -209,3 +209,4 @@ dialog form { margin-top: 18px; }
   .demoNote { justify-content: center; gap: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+main > .msg { margin-bottom: 22px; } .msg a { color: inherit; }
