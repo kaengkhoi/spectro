@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="th" translate="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="google" content="notranslate">
+  <!-- connect-src 'self' = หน้านี้ส่งข้อมูลออกไปที่อื่นไม่ได้ รูปจึงอยู่ในเครื่องผู้ใช้เท่านั้น -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#0f3a2c">
+  <meta name="description" content="วัดค่าดูดกลืนแสงจากรูปถ่ายสเปกตรัมบนมือถือ: ตั้งสเกล อ่านความเข้มแสง คำนวณค่า A และสร้างกราฟมาตรฐาน">
+  <title>Spectro วัดค่าดูดกลืนแสงจากรูปถ่าย</title>
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preload" href="fonts/baijamjuree-400.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="css/app.css?v=1">
+</head>
+<body data-step="1">
+  <header class="chamber">
+    <div class="bar">
+      <h1>Spectro</h1>
+      <button type="button" class="quiet" id="btnHelp">วิธีถ่ายรูป</button>
+    </div>
+  </header>
+
+  <!-- ไม้บรรทัดความยาวคลื่น: เข็มแดงคือจุดที่ทุกฟังก์ชันใช้อ่านค่า -->
+  <div class="ruler" id="ruler">
+    <div class="track" id="track">
+      <div class="band" id="band"></div>
+      <div class="shade" id="shadeL"></div><div class="shade" id="shadeR"></div>
+      <p class="unset" id="unset">ยังไม่ได้ตั้งสเกล</p>
+      <div class="needle" id="needle" role="slider" tabindex="0" aria-label="ความยาวคลื่นที่อ่านค่า" aria-valuemin="400" aria-valuemax="700" hidden><span class="flag" id="flag">663</span></div>
+    </div>
+    <div class="ticks" id="ticks" aria-hidden="true"></div>
+  </div>
+
+  <div class="chamber control" id="control" hidden>
+    <span id="lblNm">อ่านค่าที่</span>
+    <div class="stepper">
+      <button type="button" id="nmDown" aria-label="ลด 1 nm">−</button>
+      <input id="nm" inputmode="numeric" autocomplete="off" aria-label="ความยาวคลื่นที่อ่านค่า หน่วยนาโนเมตร">
+      <button type="button" id="nmUp" aria-label="เพิ่ม 1 nm">+</button>
+    </div>
+    <span>nm</span>
+    <button type="button" class="quiet" id="nmReset" hidden>กลับไป 663</button>
+  </div>
+
+  <div class="demoNote" id="demoNote" hidden>
+    <p>กำลังใช้ภาพจำลอง ไม่ใช่ผลวัดจริง</p>
+    <button type="button" id="demoClear">ล้างแล้วใส่รูปของฉัน</button>
+  </div>
+
+  <nav class="steps" aria-label="ฟังก์ชัน">
+    <button type="button" data-go="1"><b>1</b><span>ตั้งสเกล</span></button>
+    <button type="button" data-go="2"><b>2</b><span>สเปกตรัม</span></button>
+    <button type="button" data-go="3"><b>3</b><span>ค่าดูดกลืน</span></button>
+    <button type="button" data-go="4"><b>4</b><span>กราฟมาตรฐาน</span></button>
+  </nav>
+
+  <main>
+    <section id="lock" hidden>
+      <h2>ตั้งสเกลก่อน</h2>
+      <p class="lead">แอปต้องรู้ก่อนว่าแต่ละจุดในรูปคือความยาวคลื่นเท่าไร จึงจะอ่านค่าได้</p>
+      <button type="button" class="btn primary" data-go="1">ไปตั้งสเกล</button>
+    </section>
+
+    <!-- 1 -->
+    <section id="s1" data-s="1">
+      <h2>ตั้งสเกลความยาวคลื่น</h2>
+      <div id="s1empty">
+        <p class="lead">ใส่รูปสเปกตรัมของหลอดตะเกียบหรือหลอดฟลูออเรสเซนต์ แอปจะหาเส้นสีที่รู้ค่าอยู่แล้ว แล้วบอกได้ว่าแต่ละจุดในรูปคือกี่ nm</p>
+        <figure class="guide">
+          <div id="guide"></div>
+          <figcaption>รูปหลอดตะเกียบควรเห็นเส้นสีแยกกันแบบนี้</figcaption>
+        </figure>
+        <div class="acts">
+          <label class="btn primary"><input type="file" accept="image/*" id="fScale">เลือกรูปหลอดตะเกียบ</label>
+          <button type="button" class="btn" id="btnDemo">ลองด้วยภาพจำลอง</button>
+        </div>
+      </div>
+      <div id="s1work" class="cols" hidden>
+        <div>
+          <div class="viewer" id="viewer">
+            <div class="pic" id="pic"></div>
+            <svg id="ov" aria-hidden="true"></svg>
+            <button type="button" class="grip" data-h="a" aria-label="ปลายแถบฝั่งม่วง ลากหรือกดลูกศรเพื่อขยับ"></button>
+            <button type="button" class="grip" data-h="b" aria-label="ปลายแถบฝั่งแดง ลากหรือกดลูกศรเพื่อขยับ"></button>
+            <button type="button" class="grip" data-h="w" aria-label="ความหนาของแถบ ลากหรือกดลูกศรเพื่อปรับ"></button>
+          </div>
+          <div class="tools">
+            <button type="button" class="link" id="btnWhole">ดูทั้งรูป</button>
+            <button type="button" class="link" id="btnAuto">หาแถบสีใหม่</button>
+            <label class="link"><input type="file" accept="image/*" id="fScale2">เปลี่ยนรูป</label>
+          </div>
+        </div>
+        <div>
+          <div id="s1msg"></div>
+          <figure class="chart" id="c1"><div class="plot"></div><i class="hair" hidden></i><div class="tip" hidden></div></figure>
+          <details class="more" id="s1more">
+            <summary>ปรับเส้นอ้างอิงเอง</summary>
+            <p>ลากป้ายตัวเลขบนกราฟให้ตรงยอดเส้นสี หรือแก้ความยาวคลื่นที่นี่เมื่อใช้แหล่งแสงอื่น เช่น เลเซอร์</p>
+            <ul id="lines"></ul>
+          </details>
+          <button type="button" class="btn primary wide" id="s1next" data-go="2">ไปดูสเปกตรัม</button>
+        </div>
+      </div>
+      <button type="button" class="link danger" id="btnReset" hidden>ลบรูปทั้งหมดแล้วเริ่มใหม่</button>
+    </section>
+
+    <!-- 2 -->
+    <section id="s2" data-s="2" hidden>
+      <h2>ดูสเปกตรัม</h2>
+      <div class="shelf" id="shelf"></div>
+      <div class="cols">
+        <div>
+          <p class="reading"><output id="s2val"></output><span id="s2lab"></span></p>
+          <p class="fine" id="s2sub"></p>
+          <div id="s2msg"></div>
+        </div>
+        <div>
+          <figure class="chart" id="c2"><div class="plot"></div><i class="hair" hidden></i><div class="tip" hidden></div></figure>
+          <div class="tools" id="s2tools"></div>
+        </div>
+      </div>
+      <button type="button" class="btn primary" data-go="3">ไปหาค่าดูดกลืน</button>
+    </section>
+
+    <!-- 3 -->
+    <section id="s3" data-s="3" hidden>
+      <h2>หาค่าดูดกลืนแสง</h2>
+      <div class="cols">
+        <div>
+          <div class="slots">
+            <div class="slot" id="slotBlank"></div>
+            <div class="slot" id="slotDark"></div>
+          </div>
+          <div id="s3msg"></div>
+          <ul class="samples" id="samples"></ul>
+          <label class="btn" id="addSample"><input type="file" accept="image/*" multiple id="fSample">เพิ่มรูปตัวอย่าง</label>
+        </div>
+        <div>
+          <figure class="chart" id="c3"><div class="plot"></div><i class="hair" hidden></i><div class="tip" hidden></div></figure>
+          <div id="s3peak"></div>
+          <div class="work" id="work" hidden></div>
+        </div>
+      </div>
+      <button type="button" class="btn primary" id="s3next" data-go="4" hidden>ไปทำกราฟมาตรฐาน</button>
+    </section>
+
+    <!-- 4 -->
+    <section id="s4" data-s="4" hidden>
+      <h2>กราฟมาตรฐาน</h2>
+      <p class="lead" id="s4lead">พิมพ์ความเข้มข้นของตัวอย่างที่รู้ค่า ช่องไหนเว้นว่างไว้ แอปจะหาค่าให้จากเส้นกราฟ</p>
+      <div class="cols" id="s4work">
+        <div>
+          <label class="unit">หน่วยความเข้มข้น <input id="unit" list="units" autocomplete="off" maxlength="16"></label>
+          <datalist id="units"><option value="μg/mL"><option value="mg/L"><option value="mg/mL"><option value="ppm"></datalist>
+          <table class="tbl" id="tbl">
+            <thead><tr><th scope="col">ตัวอย่าง</th><th scope="col">ความเข้มข้น</th><th scope="col">A</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <div id="s4msg"></div>
+        </div>
+        <div>
+          <div id="answers"></div>
+          <figure class="chart" id="c4"><div class="plot"></div><i class="hair" hidden></i><div class="tip" hidden></div></figure>
+          <div class="acts" id="s4acts">
+            <button type="button" class="btn" id="savePng">บันทึกกราฟ (PNG)</button>
+            <button type="button" class="btn" id="saveCsv">บันทึกตาราง (CSV)</button>
+          </div>
+        </div>
+      </div>
+      <div id="s4empty" hidden><button type="button" class="btn primary" data-go="3">ไปใส่รูป blank และตัวอย่าง</button></div>
+    </section>
+  </main>
+
+  <div class="busy" id="busy" role="status" aria-live="polite" hidden><span id="busyText"></span><progress id="busyBar" max="1" value="0"></progress></div>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <dialog id="help" aria-labelledby="helpT">
+    <h2 id="helpT" tabindex="-1" autofocus>วิธีถ่ายรูป</h2>
+    <ol>
+      <li>ใช้แอปกล้องโหมด Pro ล็อก ISO, ชัตเตอร์, White Balance และโฟกัส ปิด HDR กับแฟลช แอปกล้องที่ติดมากับ iPhone ล็อกค่าพวกนี้ได้ไม่ครบ ต้องใช้แอปกล้องที่ปรับเองได้</li>
+      <li>ตั้งชัตเตอร์ให้แถบสีของ blank สว่างแต่ไม่ขาวล้น ถ้าปลายสีแดงมืด ให้ใช้หลอด LED แบบ warm white หรือหลอดไส้ ซึ่งมีแสงแดงมากกว่า</li>
+      <li>ถ่ายให้ครบชุดโดยไม่ขยับมือถือหรือกล่องเลย
+        <ul>
+          <li>หลอดตะเกียบ 1 รูป (รูปนี้ใช้ค่ากล้องต่างจากรูปอื่นได้)</li>
+          <li>blank คือตัวทำละลายเปล่า 1 รูป</li>
+          <li>ภาพมืด ปิดหลอดไฟแล้วถ่ายด้วยค่าเดียวกับ blank 1 รูป</li>
+          <li>ตัวอย่างที่รู้ความเข้มข้น 5 ระดับขึ้นไป</li>
+          <li>ตัวอย่างที่ต้องการหาค่า</li>
+        </ul>
+      </li>
+      <li>เลือกไฟล์ต้นฉบับจากคลังภาพ รูปที่ส่งต่อผ่านแชทถูกบีบอัดและมักไม่มีข้อมูลค่ากล้องติดมา</li>
+    </ol>
+    <h3>ค่า A ที่ได้หมายถึงอะไร</h3>
+    <p>แอปแปลงค่าในไฟล์ JPEG กลับเป็นปริมาณแสง อ่านเฉลี่ยช่วง ±2 nm แล้วคำนวณ A = log<sub>10</sub>((I<sub>0</sub> − มืด) / (I − มืด)) กล้องแต่ละรุ่นปรับแสงไม่เท่ากัน ค่า A จึงใช้เทียบกับเครื่องอื่นตรง ๆ ไม่ได้ ให้อ่านความเข้มข้นจากกราฟมาตรฐานที่ถ่ายด้วยมือถือเครื่องเดียวกัน</p>
+    <p>รูปทั้งหมดอยู่ในเครื่องนี้ ไม่ถูกส่งออกไปที่ใด</p>
+    <form method="dialog"><button class="btn primary">เข้าใจแล้ว</button></form>
+  </dialog>
+  <dialog id="ask" aria-labelledby="askT">
+    <p id="askT"></p>
+    <form method="dialog" class="acts"><button class="btn primary" value="yes" id="askYes"></button><button class="btn" value="no" id="askNo">ยกเลิก</button></form>
+  </dialog>
+  <noscript><p class="lead">หน้านี้ต้องเปิด JavaScript จึงจะทำงานได้</p></noscript>
+  <script src="js/check.js?v=1" defer></script>
+  <script type="module" src="js/app.js?v=1"></script>
+</body>
+</html>
